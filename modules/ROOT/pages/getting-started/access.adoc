@@ -226,11 +226,11 @@ KUBECONFIG=~/.kube/config:~/Downloads/conf_kubeconfig_download.conf \
 
 === Option 1: Bastion node
 
-To SSH from the Bastion directly into the IBM Storage Scale node:
+To SSH from the Bastion directly into the IBM Storage Scale node, use the `vm_ssh.key` private key in the Bastion home directory:
 
 [source,shell]
 ----
-ssh itzuser@10.10.10.202 <1>
+ssh -i vm_ssh.key itzuser@10.10.10.202 <1>
 ----
 <1> Verify this IP against the VM Remote Console page before use.
 

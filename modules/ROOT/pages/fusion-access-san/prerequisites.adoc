@@ -18,7 +18,7 @@ Before installing and configuring IBM Fusion Access for SAN, ensure the followin
 
 * Red Hat OpenShift Container Platform {ocp-version} or later
 * IBM Storage Fusion {fusion-version} or later (GA since v2.11)
-* **Kernel Module Management (KMM) Operator** installed on the cluster
+* **Kernel Module Management (KMM) Operator** installed on the cluster (see xref:fusion-access-san/lab-environment.adoc#_install_kernel_module_management_kmm_operator[Install Kernel Module Management (KMM) Operator])
 * Worker nodes: Minimum {worker-node-count} dedicated worker nodes for the storage cluster
 * IBM Operator Catalog configured on the OpenShift cluster
 * Entitlement key secret configured for the IBM Cloud Container Registry (`cp.icr.io`)

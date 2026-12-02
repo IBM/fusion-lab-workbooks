@@ -85,11 +85,24 @@ IBM Fusion Access for SAN utilizes the **Kernel Module Management (KMM)** operat
 
 ==== Option B: Install via CLI
 
-Create the `openshift-kmm` namespace and apply the operator subscription:
+Create the `openshift-kmm` namespace:
 
 [source,shell]
 ----
 oc create namespace openshift-kmm
+----
+
+Create the OperatorGroup that the Subscription requires:
+
+[source,shell]
+----
+cat <<EOF | oc apply -f -
+apiVersion: operators.coreos.com/v1
+kind: OperatorGroup
+metadata:
+  name: kernel-module-management
+  namespace: openshift-kmm
+EOF
 ----
 
 Apply the KMM operator Subscription:
@@ -126,9 +139,12 @@ The worker nodes must have `iscsid`, `iscsi`, and `multipathd` enabled and confi
 
 == Scale Node Access & Filesystem Verification
 
-Connect to the Scale node using the access method described in xref:getting-started/access.adoc#_ssh_to_ibm_storage_scale_node[SSH to IBM Storage Scale node]:
+The IBM Storage Scale node (`{scale-node-ip}`) is on the TechZone internal private network and is not reachable directly from your workstation. Access is a two-step flow:
 
-From the Bastion shell:
+1. SSH from your workstation to the TechZone Bastion node, as described in xref:getting-started/access.adoc#_option_2_bastion_host_via_ssh[Bastion Host via SSH].
+2. From the Bastion shell, SSH to the Scale node using the `vm_ssh.key` private key stored in the Bastion home directory. See xref:getting-started/access.adoc#_ssh_to_ibm_storage_scale_node[SSH to IBM Storage Scale node] for alternatives.
+
+From the Bastion shell, connect to the Scale node:
 
 [source,shell,subs="attributes+"]
 ----

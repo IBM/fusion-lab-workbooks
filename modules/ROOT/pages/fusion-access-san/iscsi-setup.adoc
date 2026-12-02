@@ -34,7 +34,7 @@ The configuration manifests and helper scripts are available in the repository e
 
 == Step 1: Prepare the Scale Node
 
-Log in to the IBM Storage Scale node as described in xref:getting-started/access.adoc#_ssh_to_ibm_storage_scale_node[Accessing Your TechZone Lab Environment].
+The Scale node is on the TechZone internal private network, so connect in two steps: SSH to the Bastion first, then SSH from the Bastion to the Scale node. See xref:fusion-access-san/lab-environment.adoc#_scale_node_access_filesystem_verification[Scale Node Access] for the commands, then switch to `root` with `sudo -i`.
 
 === Install Required Packages
 
@@ -54,11 +54,37 @@ Verify if `firewalld` is active:
 firewall-cmd --state
 ----
 
-If the firewall is running, permanently open port `{iscsi-target-port}` (3260/tcp) for iSCSI traffic and reload rules:
+If the output is `not running`, `firewalld` is inactive on this lab image, no ports are blocked, and you can skip to <<_verify_filesystem_mount,Verify Filesystem Mount>>. If you enable `firewalld` later, open the ports below first.
+
+If the output is `running`, the following ports must be open on the Scale node. They are not open by default, so add each one:
+
+[cols="1,1,3",options="header"]
+|===
+| Port | Protocol | Purpose
+| `{iscsi-target-port}` | TCP | iSCSI target (LIO)
+| `1191` | TCP | IBM Storage Scale daemon
+| `60000-61000` | TCP | IBM Storage Scale ephemeral port range
+|===
+
+Permanently open the iSCSI target port `{iscsi-target-port}`:
 
 [source,shell,subs="attributes+"]
 ----
 firewall-cmd --permanent --add-port={iscsi-target-port}/tcp
+----
+
+Permanently open the Scale daemon port:
+
+[source,shell]
+----
+firewall-cmd --permanent --add-port=1191/tcp
+----
+
+Permanently open the Scale ephemeral port range:
+
+[source,shell]
+----
+firewall-cmd --permanent --add-port=60000-61000/tcp
 ----
 
 Reload firewall configuration:
@@ -75,11 +101,11 @@ Verify open ports:
 firewall-cmd --list-ports
 ----
 
-Expected output showing open ports:
+Expected output showing the three added ports. Other ports that were already open, such as `22/tcp`, also appear in the list:
 
 [source,text,subs="attributes+"]
 ----
-1191/tcp {iscsi-target-port}/tcp 60000-61000/tcp
+22/tcp 5900-5905/tcp 3389/tcp {iscsi-target-port}/tcp 1191/tcp 60000-61000/tcp
 ----
 
 === Verify Filesystem Mount
@@ -327,50 +353,94 @@ Check multipath mapping on the worker nodes:
 for NODE in $(oc get nodes -l node-role.kubernetes.io/worker -o jsonpath='{.items[*].metadata.name}'); do echo "=== Multipath on $NODE ==="; oc debug node/$NODE -- chroot /host multipath -ll 2>/dev/null; done
 ----
 
-Expected output showing multipath device maps for both LUNs:
+Expected output showing multipath device maps for both LUNs. The WWIDs and `sda`/`sdb` device names differ in your environment:
 
 [source,text]
 ----
-360014050d784c01f99d40cab46abc818 dm-1 LIO-ORG,iscsilun0
-size=100G features='0' hwhandler='1 alua' wp=rw
+mpatha (3600140539ac1d0f357340dba63680f70) dm-0 LIO-ORG,iscsilun0
+size=500G features='0' hwhandler='1 alua' wp=rw
 `-+- policy='service-time 0' prio=50 status=active
-  `- 7:0:0:0 sda 8:0  active ready running
-3600140524b1c32da8b04c8abf57d5d34 dm-0 LIO-ORG,iscsilun1
-size=100G features='0' hwhandler='1 alua' wp=rw
+  `- 7:0:0:0 sdb 8:16 active ready running
+mpathb (36001405bf688010ada448ed909c2fcd0) dm-1 LIO-ORG,iscsilun1
+size=500G features='0' hwhandler='1 alua' wp=rw
 `-+- policy='service-time 0' prio=50 status=active
-  `- 7:0:0:1 sdb 8:16 active ready running
+  `- 7:0:0:1 sda 8:0  active ready running
 ----
 
-== Step 5: Validate Node Drain and Recovery
+== Step 5: Validate Node Drain, Reboot, and Recovery
 
-Validate that iSCSI connections and device mappings persist across node maintenance and reboots.
+Validate that iSCSI sessions and multipath device maps persist across node maintenance and a reboot. The iSCSI login you performed in Step 4 is stored in the node's iSCSI database, and the `iscsi.service` unit enabled by the MachineConfig restores the session at boot.
 
-Cordon a worker node:
+Set a shell variable to the worker node to test. Node names include your environment ID, so look up the name of the first worker node:
 
 [source,shell]
 ----
-oc adm cordon itz-ria1e6-worker-1
+NODE=$(oc get nodes -o name | grep worker-1 | cut -d/ -f2)
+----
+
+Confirm the variable:
+
+[source,shell]
+----
+echo $NODE
+----
+
+Cordon the node:
+
+[source,shell]
+----
+oc adm cordon $NODE
 ----
 
 Drain workloads from the node:
 
 [source,shell]
 ----
-oc adm drain itz-ria1e6-worker-1 --ignore-daemonsets --delete-emptydir-data --force
+oc adm drain $NODE --ignore-daemonsets --delete-emptydir-data --force
 ----
 
-Uncordon the node once maintenance verification is complete:
-
-[source,shell]
-----
-oc adm uncordon itz-ria1e6-worker-1
-----
-
-Verify that the iSCSI block devices remain attached and available:
+Schedule a reboot of the node in one minute. Scheduling the reboot lets the debug session exit cleanly before the node goes down. Running `systemctl reboot` directly makes `oc debug` hang because its connection is lost when the node shuts down:
 
 [source,shell]
 ----
-oc debug node/itz-ria1e6-worker-1 -- chroot /host multipath -ll 2>/dev/null
+oc debug node/$NODE -- chroot /host shutdown -r +1
+----
+
+Watch the node status. It changes to `NotReady,SchedulingDisabled` and then back to `Ready,SchedulingDisabled`. Press `Ctrl+C` once it is `Ready` again:
+
+[source,shell]
+----
+oc get node $NODE -w
+----
+
+Verify that the iSCSI session was restored after the reboot:
+
+[source,shell]
+----
+oc debug node/$NODE -- chroot /host iscsiadm -m session 2>/dev/null
+----
+
+Expected output shows one session to the target:
+
+[source,text,subs="attributes+"]
+----
+tcp: [1] {scale-node-ip}:{iscsi-target-port},1 {iscsi-target-iqn} (non-flash)
+----
+
+Verify that the multipath device maps for both LUNs are present:
+
+[source,shell]
+----
+oc debug node/$NODE -- chroot /host multipath -ll 2>/dev/null
+----
+
+The output should match the multipath output from Step 4, with both `iscsilun0` and `iscsilun1` showing `active ready running`. The WWIDs, `dm-` numbers, and `sda`/`sdb` device names differ in your environment.
+
+Uncordon the node to return it to service:
+
+[source,shell]
+----
+oc adm uncordon $NODE
 ----
 
 include::partial$nav-fusion-access-san-iscsi-setup.adoc[]

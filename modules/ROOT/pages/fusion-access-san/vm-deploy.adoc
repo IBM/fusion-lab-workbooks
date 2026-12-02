@@ -88,10 +88,12 @@ IBM Storage Scale CNSA dynamically creates an independent **fileset** for each C
 == Step 4: Access the Virtual Machine
 
 1. In OpenShift Console, navigate to menu:Virtualization[VirtualMachines].
-2. Wait for the VM status to show **Running**.
+2. Select the `vmlab` project and wait for the VM status to show **Running**.
 3. Click the virtual machine name to open its details.
-4. Click the **Console** tab to access the interactive VNC or serial console.
-5. Log in using the guest operating system credentials displayed on the screen.
+4. Click the **Console** tab.
+5. Under **Guest login credentials**, note the **User name** and **Password** for the guest operating system. Use the copy icon next to each value, or the eye icon to show or hide it.
+6. Click btn:[Connect]. The **VNC console** opens by default. To use a text console instead, select **Serial console** from the console list before you click btn:[Connect].
+7. When the login prompt appears, log in with the guest credentials. To paste a copied value into the console, click btn:[Paste to console].
 
 == Step 5: Generate I/O and Monitor Performance
 
@@ -112,34 +114,55 @@ dd if=/dev/zero of=/mnt/testfile bs=1G count=5 oflag=direct
 
 == Step 6: Resiliency and Failover Validation (Optional)
 
-Simulate maintenance on a worker node:
+Simulate maintenance on the worker node that is running your virtual machine. Draining that node live-migrates the VM to another worker node, and the VM keeps running on the shared storage.
+
+Set a shell variable to the worker node that is running the VM:
+
+[source,shell]
+----
+NODE=$(oc get vmi -n vmlab -o jsonpath='{.items[0].status.nodeName}')
+----
+
+Confirm the variable:
+
+[source,shell]
+----
+echo $NODE
+----
 
 Cordon the node:
 
-[source,shell,subs="attributes+"]
+[source,shell]
 ----
-oc adm cordon {worker-node-prefix}3
+oc adm cordon $NODE
 ----
 
 Drain workloads from the node:
 
-[source,shell,subs="attributes+"]
+[source,shell]
 ----
-oc adm drain {worker-node-prefix}3 --ignore-daemonsets --delete-emptydir-data --force
+oc adm drain $NODE --ignore-daemonsets --delete-emptydir-data --force
+----
+
+Verify that the VM moved to a different worker node:
+
+[source,shell]
+----
+oc get vmi -n vmlab -o wide
 ----
 
 When maintenance is complete, uncordon the node:
 
-[source,shell,subs="attributes+"]
+[source,shell]
 ----
-oc adm uncordon {worker-node-prefix}3
+oc adm uncordon $NODE
 ----
 
-Verify that the Scale core pods and iSCSI sessions recover on the node:
+Verify that the Scale core pods recover on the node:
 
 [source,shell]
 ----
-oc get pods -n ibm-spectrum-scale
+oc get pods -n ibm-spectrum-scale -o wide | grep $NODE
 ----
 
 == Step 7: Containerized Application PVC (Optional)

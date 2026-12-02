@@ -27,13 +27,15 @@ echo "Installing targetcli and iscsi-initiator-utils..."
 dnf install -y targetcli iscsi-initiator-utils
 
 # Configure firewall
-echo "Configuring firewall for iSCSI port ${ISCSI_TARGET_PORT}..."
+echo "Configuring firewall for iSCSI port ${ISCSI_TARGET_PORT} and Scale ports 1191, 60000-61000..."
 if systemctl is-active --quiet firewalld; then
   firewall-cmd --permanent --add-port ${ISCSI_TARGET_PORT}/tcp
+  firewall-cmd --permanent --add-port 1191/tcp
+  firewall-cmd --permanent --add-port 60000-61000/tcp
   firewall-cmd --reload
   firewall-cmd --list-ports
 else
-  echo "firewalld is not currently active. If enabling firewalld, ensure port ${ISCSI_TARGET_PORT}/tcp is opened."
+  echo "firewalld is not currently active. If enabling firewalld, ensure ports ${ISCSI_TARGET_PORT}/tcp, 1191/tcp and 60000-61000/tcp are opened."
 fi
 
 # Create backing store files on Scale filesystem

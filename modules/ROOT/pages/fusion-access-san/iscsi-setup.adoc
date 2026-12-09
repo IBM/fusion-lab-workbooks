@@ -34,7 +34,7 @@ The configuration manifests and helper scripts are available in the repository e
 
 == Step 1: Prepare the Scale Node
 
-The Scale node is on the TechZone internal private network, so connect in two steps: SSH to the Bastion first, then SSH from the Bastion to the Scale node. See xref:fusion-access-san/lab-environment.adoc#_scale_node_access_filesystem_verification[Scale Node Access] for the commands, then switch to `root` with `sudo -i`.
+SSH directly from your workstation to the Scale node on port `10023`, or hop through the Bastion if you prefer. See xref:fusion-access-san/lab-environment.adoc#_scale_node_access_filesystem_verification[Scale Node Access] for the commands, then switch to `root` with `sudo -i`.
 
 === Install Required Packages
 

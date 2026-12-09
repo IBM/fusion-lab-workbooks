@@ -139,17 +139,24 @@ The worker nodes must have `iscsid`, `iscsi`, and `multipathd` enabled and confi
 
 == Scale Node Access & Filesystem Verification
 
-The IBM Storage Scale node (`{scale-node-ip}`) is on the TechZone internal private network and is not reachable directly from your workstation. Access is a two-step flow:
+The IBM Storage Scale node (`{scale-node-ip}`) is on the TechZone internal private network, but TechZone forwards port `10023` on the environment API host to it. You can SSH to the Scale node directly from your workstation using the `vm_ssh_key.vm` private key downloaded from your TechZone reservation:
 
-1. SSH from your workstation to the TechZone Bastion node, as described in xref:getting-started/access.adoc#_option_2_bastion_host_via_ssh[Bastion Host via SSH].
-2. From the Bastion shell, SSH to the Scale node using the `vm_ssh.key` private key stored in the Bastion home directory. See xref:getting-started/access.adoc#_ssh_to_ibm_storage_scale_node[SSH to IBM Storage Scale node] for alternatives.
+[source,shell]
+----
+ssh -i ~/Downloads/vm_ssh_key.vm {scale-ssh-user}@api.<env-id>.techzone.ibm.com -p 10023
+----
 
-From the Bastion shell, connect to the Scale node:
+For Windows PowerShell and PuTTY instructions, see xref:getting-started/access.adoc#_option_2_directly_from_your_workstation[SSH to IBM Storage Scale node].
+
+[NOTE]
+====
+Alternatively, SSH to the TechZone Bastion node first (see xref:getting-started/access.adoc#_option_2_bastion_host_via_ssh[Bastion Host via SSH]), then connect from the Bastion shell using the `vm_ssh.key` private key in the Bastion home directory:
 
 [source,shell,subs="attributes+"]
 ----
 ssh -i vm_ssh.key {scale-ssh-user}@{scale-node-ip}
 ----
+====
 
 Switch to the root user:
 
